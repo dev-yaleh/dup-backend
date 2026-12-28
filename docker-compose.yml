@@ -1,0 +1,21 @@
+services:
+  mysql:
+    image: mysql:8.0
+    container_name: dup-mysql
+    restart: unless-stopped
+    environment:
+      MYSQL_ROOT_PASSWORD: root_password
+      MYSQL_DATABASE: dup_ecommerce
+      MYSQL_USER: dup_user
+      MYSQL_PASSWORD: dup_password
+    ports:
+      - "3307:3306"
+    volumes:
+      - dup_mysql_data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost"]
+      timeout: 5s
+      retries: 10
+
+volumes:
+  dup_mysql_data:

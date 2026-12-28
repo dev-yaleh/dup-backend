@@ -1,0 +1,269 @@
+{
+  "openapi": "3.0.3",
+  "info": {
+    "title": "D'Up E-Commerce API",
+    "version": "1.0.0",
+    "description": "API modular do e-commerce D'Up (Streetwear, Hip-Hop Chic & Silent Luxury)"
+  },
+  "servers": [
+    {
+      "url": "http://localhost:3333/api",
+      "description": "Servidor Local"
+    }
+  ],
+  "components": {
+    "securitySchemes": {
+      "bearerAuth": {
+        "type": "http",
+        "scheme": "bearer",
+        "bearerFormat": "JWT"
+      }
+    }
+  },
+  "paths": {
+    "/health": {
+      "get": {
+        "tags": ["Health"],
+        "summary": "Verifica se a API está online",
+        "responses": {
+          "200": { "description": "API rodando normalmente" }
+        }
+      }
+    },
+    "/auth/register": {
+      "post": {
+        "tags": ["Auth"],
+        "summary": "Cadastro de cliente (USER)",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["name", "email", "password"],
+                "properties": {
+                  "name": { "type": "string", "example": "João Silva" },
+                  "email": { "type": "string", "example": "joao@dup.com" },
+                  "password": { "type": "string", "example": "123456" }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": { "description": "Conta criada com sucesso" },
+          "409": { "description": "E-mail já cadastrado" }
+        }
+      }
+    },
+    "/auth/login": {
+      "post": {
+        "tags": ["Auth"],
+        "summary": "Login de cliente (USER)",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["email", "password"],
+                "properties": {
+                  "email": { "type": "string", "example": "joao@dup.com" },
+                  "password": { "type": "string", "example": "123456" }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": { "description": "Retorna token JWT e dados do usuário" }
+        }
+      }
+    },
+    "/auth/admin/login": {
+      "post": {
+        "tags": ["Auth"],
+        "summary": "Login exclusivo de administrador (ADMIN)",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["email", "password"],
+                "properties": {
+                  "email": { "type": "string", "example": "admin@dup.com" },
+                  "password": { "type": "string", "example": "TroqueEstaSenha123!" }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": { "description": "Retorna token JWT de administrador" }
+        }
+      }
+    },
+    "/categories": {
+      "get": {
+        "tags": ["Categories"],
+        "summary": "Lista todas as categorias (Público)",
+        "responses": { "200": { "description": "Lista de categorias" } }
+      },
+      "post": {
+        "tags": ["Categories"],
+        "summary": "Cria uma categoria (Exclusivo ADMIN)",
+        "security": [{ "bearerAuth": [] }],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["name"],
+                "properties": {
+                  "name": { "type": "string", "example": "Varsity & Jackets" },
+                  "slug": { "type": "string", "example": "varsity-jackets" }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": { "description": "Categoria criada" },
+          "403": { "description": "Acesso negado" }
+        }
+      }
+    },
+    "/products": {
+      "get": {
+        "tags": ["Products"],
+        "summary": "Lista todos os produtos (Público)",
+        "responses": { "200": { "description": "Lista de produtos" } }
+      },
+      "post": {
+        "tags": ["Products"],
+        "summary": "Cadastra produto com até 10 fotos (Exclusivo ADMIN)",
+        "security": [{ "bearerAuth": [] }],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "required": ["name", "price"],
+                "properties": {
+                  "name": { "type": "string", "example": "Jaqueta Varsity D'Up" },
+                  "description": { "type": "string", "example": "Modelagem oversized" },
+                  "price": { "type": "number", "example": 699.9 },
+                  "discountPercent": { "type": "number", "example": 10 },
+                  "stock": { "type": "integer", "example": 15 },
+                  "categoryId": { "type": "integer", "example": 1 },
+                  "colors": { "type": "string", "example": "[\"Preto\",\"Vermelho\"]" },
+                  "sizes": { "type": "string", "example": "[\"P\",\"M\",\"G\",\"GG\"]" },
+                  "images": {
+                    "type": "array",
+                    "items": { "type": "string", "format": "binary" }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": { "description": "Produto cadastrado com sucesso" },
+          "403": { "description": "Acesso negado" }
+        }
+      }
+    },
+    "/orders": {
+      "post": {
+        "tags": ["Orders"],
+        "summary": "Cria um pedido (Exclusivo USER)",
+        "security": [{ "bearerAuth": [] }],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["items", "shippingAddress", "paymentMethod"],
+                "properties": {
+                  "items": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "productId": { "type": "integer", "example": 1 },
+                        "quantity": { "type": "integer", "example": 2 }
+                      }
+                    }
+                  },
+                  "shippingAddress": {
+                    "type": "object",
+                    "example": { "street": "Av. Paulista", "number": "1000", "city": "São Paulo" }
+                  },
+                  "paymentMethod": {
+                    "type": "string",
+                    "enum": ["PIX", "CARTAO_CREDITO", "CARTAO_DEBITO"],
+                    "example": "PIX"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": { "description": "Pedido criado com código Pix (se aplicável)" }
+        }
+      }
+    },
+    "/admin/orders": {
+      "get": {
+        "tags": ["Orders"],
+        "summary": "Lista todos os pedidos (Exclusivo ADMIN)",
+        "security": [{ "bearerAuth": [] }],
+        "responses": {
+          "200": { "description": "Lista de pedidos" },
+          "403": { "description": "Acesso negado" }
+        }
+      }
+    },
+    "/admin/orders/{id}/status": {
+      "patch": {
+        "tags": ["Orders"],
+        "summary": "Atualiza status do pedido (Exclusivo ADMIN)",
+        "security": [{ "bearerAuth": [] }],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": { "type": "integer" }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["status"],
+                "properties": {
+                  "status": {
+                    "type": "string",
+                    "enum": ["AGUARDANDO_PAGAMENTO", "PAGO", "EM_PREPARACAO", "ENVIADO", "ENTREGUE", "CANCELADO"],
+                    "example": "PAGO"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": { "description": "Status atualizado" }
+        }
+      }
+    }
+  }
+}
