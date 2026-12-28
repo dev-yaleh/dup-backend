@@ -44,7 +44,7 @@ export class ProductController {
       const existingImages: string[] = JSON.parse(req.body.existingImages || "[]");
 
       const { name, description, price, discountPercent, stock, categoryId, colors, sizes } = req.body;
-      const result = await productService.update(req.params.id, {
+      const result = await productService.update(String(req.params.id), {
         name,
         description,
         price: Number(price),
@@ -64,7 +64,7 @@ export class ProductController {
 
   async remove(req: Request, res: Response, next: NextFunction) {
     try {
-      await productService.remove(req.params.id);
+      await productService.remove(String(req.params.id));
       return res.status(204).send();
     } catch (err) {
       return next(err);

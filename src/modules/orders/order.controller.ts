@@ -31,7 +31,7 @@ export class OrderController {
 
   async updateStatus(req: Request, res: Response, next: NextFunction) {
     try {
-      const result = await orderService.updateStatus(req.params.id, req.body.status);
+      const result = await orderService.updateStatus(String(req.params.id), req.body.status);
       return res.json({ message: "Status atualizado!", ...result });
     } catch (err) {
       return next(err);

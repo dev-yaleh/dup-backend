@@ -26,7 +26,7 @@ export class CategoryController {
 
   async remove(req: Request, res: Response, next: NextFunction) {
     try {
-      await categoryService.remove(req.params.id);
+      await categoryService.remove(String(req.params.id));
       return res.status(204).send();
     } catch (err) {
       return next(err);

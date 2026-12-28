@@ -9,6 +9,6 @@ export const orderSchema = z.object({
       })
     )
     .min(1, "O pedido precisa de pelo menos um item."),
-  shippingAddress: z.record(z.any()),
+  shippingAddress: z.record(z.string(), z.unknown()),
   paymentMethod: z.enum(["PIX", "CARTAO_CREDITO", "CARTAO_DEBITO"]),
 });
