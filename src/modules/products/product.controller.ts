@@ -1,5 +1,6 @@
 import { Request, Response, NextFunction } from "express";
 import { ProductService } from "./product.service";
+import { processProductImages } from "../../shared/middlewares/upload.middleware";
 
 const productService = new ProductService();
 
@@ -16,7 +17,8 @@ export class ProductController {
   async create(req: Request, res: Response, next: NextFunction) {
     try {
       const files = (req.files as Express.Multer.File[]) || [];
-      const imageUrls = files.map((file) => `/uploads/${file.filename}`);
+      const processedImages = await processProductImages(files);
+      const imageUrls = processedImages.map((img) => img.url);
 
       const { name, description, price, discountPercent, stock, categoryId, colors, sizes } = req.body;
       const result = await productService.create({
@@ -31,7 +33,11 @@ export class ProductController {
         images: imageUrls,
       });
 
-      return res.status(201).json({ message: "Produto cadastrado com sucesso!", ...result });
+      return res.status(201).json({
+        message: "Produto cadastrado com sucesso!",
+        ...result,
+        thumbs: processedImages.map((img) => img.thumbUrl),
+      });
     } catch (err) {
       return next(err);
     }
@@ -40,7 +46,8 @@ export class ProductController {
   async update(req: Request, res: Response, next: NextFunction) {
     try {
       const files = (req.files as Express.Multer.File[]) || [];
-      const newImageUrls = files.map((file) => `/uploads/${file.filename}`);
+      const processedImages = await processProductImages(files);
+      const newImageUrls = processedImages.map((img) => img.url);
       const existingImages: string[] = JSON.parse(req.body.existingImages || "[]");
 
       const { name, description, price, discountPercent, stock, categoryId, colors, sizes } = req.body;
@@ -56,7 +63,11 @@ export class ProductController {
         images: [...existingImages, ...newImageUrls],
       });
 
-      return res.json({ message: "Produto atualizado com sucesso!", ...result });
+      return res.json({
+        message: "Produto atualizado com sucesso!",
+        ...result,
+        thumbs: processedImages.map((img) => img.thumbUrl),
+      });
     } catch (err) {
       return next(err);
     }

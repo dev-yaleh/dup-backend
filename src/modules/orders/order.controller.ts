@@ -8,12 +8,12 @@ export class OrderController {
   async create(req: Request, res: Response, next: NextFunction) {
     try {
       const { items, shippingAddress, paymentMethod } = orderSchema.parse(req.body);
-      const result = await orderService.createOrder(
-        req.user!.id,
+      const result = await orderService.create({
+        userId: req.user!.id,
         items,
         shippingAddress,
-        paymentMethod
-      );
+        paymentMethod,
+    });
       return res.status(201).json(result);
     } catch (err) {
       return next(err);

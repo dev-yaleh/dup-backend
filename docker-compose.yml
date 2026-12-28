@@ -4,18 +4,53 @@ services:
     container_name: dup-mysql
     restart: unless-stopped
     environment:
-      MYSQL_ROOT_PASSWORD: root_password
-      MYSQL_DATABASE: dup_ecommerce
-      MYSQL_USER: dup_user
-      MYSQL_PASSWORD: dup_password
+      MYSQL_ROOT_PASSWORD: ${DB_ROOT_PASSWORD:-root_dup_secret}
+      MYSQL_DATABASE: ${DB_NAME:-dup_ecommerce}
+      MYSQL_USER: ${DB_USER:-dup_user}
+      MYSQL_PASSWORD: ${DB_PASSWORD:-dup_pass_secret}
     ports:
-      - "3307:3306"
+      - "${DB_PORT:-3306}:3306"
     volumes:
-      - dup_mysql_data:/var/lib/mysql
+      - mysql_data:/var/lib/mysql
     healthcheck:
-      test: ["CMD", "mysqladmin", "ping", "-h", "localhost"]
+      test: ["CMD-SHELL", "mysqladmin ping -h localhost -u$$MYSQL_USER -p$$MYSQL_PASSWORD --silent"]
+      interval: 10s
       timeout: 5s
       retries: 10
+      start_period: 30s
+    networks:
+      - dup-network
+
+  backend:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: dup-backend
+    restart: unless-stopped
+    depends_on:
+      mysql:
+        condition: service_healthy
+    environment:
+      NODE_ENV: production
+      PORT: 3333
+      DB_HOST: mysql
+      DB_PORT: 3306
+      DB_NAME: ${DB_NAME:-dup_ecommerce}
+      DB_USER: ${DB_USER:-dup_user}
+      DB_PASSWORD: ${DB_PASSWORD:-dup_pass_secret}
+      JWT_SECRET: ${JWT_SECRET:-troque-por-um-secret-forte-em-producao}
+      FRONTEND_URL: ${FRONTEND_URL:-http://localhost:5173}
+    ports:
+      - "3333:3333"
+    volumes:
+      - uploads_data:/app/uploads
+    networks:
+      - dup-network
 
 volumes:
-  dup_mysql_data:
+  mysql_data:
+  uploads_data:
+
+networks:
+  dup-network:
+    driver: bridge

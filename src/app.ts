@@ -5,9 +5,10 @@ import swaggerUi from "swagger-ui-express";
 import { env } from "./shared/config/env";
 import { uploadsDir } from "./shared/config/upload";
 import routes from "./routes";
-import { errorHandler } from "./shared/middlewares/error.middleware";
+import { errorMiddleware } from "./shared/middlewares/error.middleware";
 import { apiLimiter, authLimiter } from "./shared/middlewares/rateLimiter";
 import swaggerDocument from "./shared/docs/swagger.json";
+import { httpLogger } from "./shared/middlewares/httpLogger.middleware";
 
 const app = express();
 
@@ -43,6 +44,18 @@ app.use("/api/docs", swaggerUi.serve, swaggerUi.setup(swaggerDocument));
 app.use("/api", routes);
 
 // 7. Tratamento global de erros
-app.use(errorHandler);
+app.use(errorMiddleware);
+
+//8. Configuração de cache para arquivos estáticos (fotos dos produtos)
+app.use(
+  "/uploads",
+  express.static(uploadsDir, {
+    maxAge: "30d",
+    immutable: true,
+  })
+);
+
+// 9. Logger HTTP
+app.use(httpLogger);
 
 export default app;

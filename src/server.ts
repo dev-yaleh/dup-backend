@@ -1,6 +1,12 @@
-import app from "./app";
-import { env } from "./shared/config/env";
+import "dotenv/config";
+import  app  from "./app";
+import { logger } from "./shared/config/logger";
 
-app.listen(env.PORT, () => {
-  console.log(`D'Up Backend rodando em http://localhost:${env.PORT}`);
+const PORT = Number(process.env.PORT) || 3333;
+
+app.listen(PORT, () => {
+  logger.info(
+    { port: PORT, env: process.env.NODE_ENV || "development" },
+    "D'Up Backend rodando"
+  );
 });

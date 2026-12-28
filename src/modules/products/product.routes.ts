@@ -1,14 +1,27 @@
 import { Router } from "express";
 import { ProductController } from "./product.controller";
 import { ensureAuth, ensureAdmin } from "../../shared/middlewares/auth.middleware";
-import { upload } from "../../shared/config/upload";
+import { upload } from "../../shared/middlewares/upload.middleware";
 
-const router = Router();
+const productRoutes = Router();
 const controller = new ProductController();
 
-router.get("/", controller.list);
-router.post("/", ensureAuth, ensureAdmin, upload.array("images", 10), controller.create);
-router.put("/:id", ensureAuth, ensureAdmin, upload.array("images", 10), controller.update);
-router.delete("/:id", ensureAuth, ensureAdmin, controller.remove);
+// Cadastro com até 10 fotos
+productRoutes.post(
+  "/",
+  ensureAuth,
+  ensureAdmin,
+  upload.array("images", 10),
+  controller.create
+);
 
-export default router;
+// Atualização mantendo fotos antigas + enviando novas
+productRoutes.put(
+  "/:id",
+  ensureAuth,
+  ensureAdmin,
+  upload.array("images", 10),
+  controller.update
+);
+
+export { productRoutes };
