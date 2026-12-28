@@ -4,13 +4,20 @@ services:
     container_name: dup-mysql
     restart: unless-stopped
     environment:
+      #MySQL environment variables
       MYSQL_ROOT_PASSWORD: ${DB_ROOT_PASSWORD:-root_dup_secret}
       MYSQL_DATABASE: ${DB_NAME:-dup_ecommerce}
       MYSQL_USER: ${DB_USER:-dup_user}
       MYSQL_PASSWORD: ${DB_PASSWORD:-dup_pass_secret}
+      #Cloudinary environment variables
       CLOUDINARY_CLOUD_NAME: ${CLOUDINARY_CLOUD_NAME:-eeju7cwx}
       CLOUDINARY_API_KEY: ${CLOUDINARY_API_KEY:-399983547999935}
       CLOUDINARY_API_SECRET: ${CLOUDINARY_API_SECRET:-BkT0onN-69Yy7xBQclTzTTSrONc}
+      #Mercado Pago environment variables
+      MERCADO_PAGO_ACCESS_TOKEN: ${MERCADO_PAGO_ACCESS_TOKEN:-TEST-xxxxxxxxxxxxxxxxxxxx}
+      MERCADO_PAGO_WEBHOOK_SECRET: ${MERCADO_PAGO_WEBHOOK_SECRET:-sua_chave_secreta_opcional}
+      PAYMENT_WEBHOOK_URL: ${PAYMENT_WEBHOOK_URL:-https://seu-dominio-ou-ngrok.com/api/payments/webhook}
+      PIX_EXPIRATION_MINUTES: ${PIX_EXPIRATION_MINUTES:-30}
     ports:
       - "${DB_PORT:-3306}:3306"
     volumes:
