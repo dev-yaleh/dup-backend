@@ -1,10 +1,12 @@
 import { Request, Response, NextFunction } from "express";
 import { AuthService } from "./auth.service";
 import { registerSchema, loginSchema } from "./auth.schema";
+import { setAuthCookie, clearAuthCookie } from "../../shared/utils/authCookie";
 
 const authService = new AuthService();
 
 export class AuthController {
+  // Nova rota de registro:
   async register(req: Request, res: Response, next: NextFunction) {
     try {
       const { name, email, password } = registerSchema.parse(req.body);
@@ -19,6 +21,7 @@ export class AuthController {
     }
   }
 
+  // Nova rota de confirmação de e-mail:
   async confirmEmail(req: Request, res: Response, next: NextFunction) {
     try {
       const { token } = req.query;
@@ -32,23 +35,41 @@ export class AuthController {
     }
   }
 
+  // Nova rota de login para users:
   async loginUser(req: Request, res: Response, next: NextFunction) {
     try {
       const { email, password } = loginSchema.parse(req.body);
       const result = await authService.login(email, password, "USER");
-      return res.json(result);
+
+      setAuthCookie(res, result.token);
+      return res.json({
+        message: "Login realizado com sucesso!",
+        user: result.user,
+      });
     } catch (err) {
       return next(err);
     }
   }
 
+  // Nova rota de login para administradores:
   async loginAdmin(req: Request, res: Response, next: NextFunction) {
     try {
       const { email, password } = loginSchema.parse(req.body);
       const result = await authService.login(email, password, "ADMIN");
-      return res.json(result);
+
+      setAuthCookie(res, result.token);
+      return res.json({
+        message: "Login administrativo realizado com sucesso!",
+        user: result.user,
+      });
     } catch (err) {
       return next(err);
     }
+  }
+
+  // Nova rota de logout:
+  async logout(_req: Request, res: Response) {
+    clearAuthCookie(res);
+    return res.status(200).json({ message: "Sessão encerrada com sucesso." });
   }
 }

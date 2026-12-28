@@ -1,5 +1,4 @@
 import express from "express";
-import cors from "cors";
 import helmet from "helmet";
 import swaggerUi from "swagger-ui-express";
 import { env } from "./shared/config/env";
@@ -9,6 +8,9 @@ import { errorMiddleware } from "./shared/middlewares/error.middleware";
 import { apiLimiter, authLimiter } from "./shared/middlewares/rateLimiter";
 import swaggerDocument from "./shared/docs/swagger.json";
 import { httpLogger } from "./shared/middlewares/httpLogger.middleware";
+import cors from "cors";
+import cookieParser from "cookie-parser";
+
 
 const app = express();
 
@@ -57,5 +59,16 @@ app.use(
 
 // 9. Logger HTTP
 app.use(httpLogger);
+
+// 10. CORS para permitir requisições do frontend (necessário para cookies)
+app.use(
+  cors({
+    origin: process.env.FRONTEND_URL || "http://localhost:5173",
+    credentials: true,
+  })
+);
+
+// 11. Cookie parser para lidar com cookies
+app.use(cookieParser());
 
 export default app;

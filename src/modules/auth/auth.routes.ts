@@ -8,5 +8,6 @@ router.post("/register", controller.register);
 router.get("/confirm-email", controller.confirmEmail);
 router.post("/login", controller.loginUser);
 router.post("/admin/login", controller.loginAdmin);
+router.post("/logout", controller.logout);
 
 export default router;

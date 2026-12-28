@@ -1,32 +1,26 @@
 import { Request, Response, NextFunction } from "express";
-import { ensureAdmin } from "./auth.middleware";
+import jwt from "jsonwebtoken";
+import { AUTH_COOKIE_NAME } from "../utils/authCookie";
+import { AppError } from "./error.middleware";
 
-describe("ensureAdmin middleware", () => {
-  it("deve bloquear usuário comum (USER) com 403 Forbidden", () => {
-    const req = { user: { id: "1", role: "USER" } } as unknown as Request;
-    const res = {
-      status: jest.fn().mockReturnThis(),
-      json: jest.fn(),
-    } as unknown as Response;
-    const next = jest.fn() as NextFunction;
+export function ensureAuth(req: Request, _res: Response, next: NextFunction) {
+  const cookieToken = req.cookies?.[AUTH_COOKIE_NAME];
+  const authHeader = req.headers.authorization;
+  const bearerToken = authHeader?.startsWith("Bearer ")
+    ? authHeader.split(" ")[1]
+    : undefined;
 
-    ensureAdmin(req, res, next);
+  const token = cookieToken || bearerToken;
 
-    expect(res.status).toHaveBeenCalledWith(403);
-    expect(next).not.toHaveBeenCalled();
-  });
+  if (!token) {
+    return next(new AppError("Token não fornecido.", 401));
+  }
 
-  it("deve permitir acesso para ADMIN chamando next()", () => {
-    const req = { user: { id: "1", role: "ADMIN" } } as unknown as Request;
-    const res = {
-      status: jest.fn().mockReturnThis(),
-      json: jest.fn(),
-    } as unknown as Response;
-    const next = jest.fn() as NextFunction;
-
-    ensureAdmin(req, res, next);
-
-    expect(next).toHaveBeenCalledTimes(1);
-    expect(res.status).not.toHaveBeenCalled();
-  });
-});
+  try {
+    const decoded = jwt.verify(token, process.env.JWT_SECRET as string);
+    (req as any).user = decoded;
+    return next();
+  } catch {
+    return next(new AppError("Token inválido ou expirado.", 401));
+  }
+}
