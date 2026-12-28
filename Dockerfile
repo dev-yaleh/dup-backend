@@ -5,19 +5,19 @@ FROM node:20-alpine AS builder
 
 WORKDIR /app
 
-# Copia apenas manifests primeiro para aproveitar cache de camadas
 COPY package*.json ./
 RUN npm ci
 
-# Copia código-fonte e configurações de build
 COPY tsconfig.json ./
+COPY knexfile.* ./
 COPY src ./src
 COPY database ./database
 
-# Compila TS -> dist/
 RUN npm run build
 
-# Remove dependências de desenvolvimento (jest, ts-node, @types, etc.)
+# ⬇️ PASSO 2 (PARTE A): Compila knexfile.ts e as migrations para JS dentro de dist/
+RUN npx tsc knexfile.ts database/migrations/*.ts --outDir dist --module CommonJS --moduleResolution node --target ES2022 --esModuleInterop --skipLibCheck
+
 RUN npm prune --omit=dev
 
 # ==========================================
@@ -28,7 +28,6 @@ FROM node:20-alpine AS runner
 WORKDIR /app
 ENV NODE_ENV=production
 
-# Cria pasta de uploads e garante permissão ao usuário não-root
 RUN mkdir -p /app/uploads && chown -R node:node /app
 
 COPY --from=builder --chown=node:node /app/package*.json ./
@@ -36,12 +35,18 @@ COPY --from=builder --chown=node:node /app/node_modules ./node_modules
 COPY --from=builder --chown=node:node /app/dist ./dist
 COPY --from=builder --chown=node:node /app/database ./database
 
+# ⬇️ PASSO 2 (PARTE B): A linha abaixo foi REMOVIDA de propósito
+# (NÃO copie o knexfile.ts para a imagem final, pois ele já está compilado em dist/knexfile.js)
+# COPY --from=builder --chown=node:node /app/knexfile.* ./
+
+COPY --chown=node:node docker-entrypoint.sh ./
+RUN sed -i 's/\r$//' /app/docker-entrypoint.sh && chmod +x /app/docker-entrypoint.sh
+
 USER node
 
 EXPOSE 3333
 
-# Healthcheck da própria API usando a rota /api/health
-HEALTHCHECK --interval=30s --timeout=5s --start-period=15s --retries=3 \
+HEALTHCHECK --interval=30s --timeout=5s --start-period=20s --retries=3 \
   CMD wget -qO- http://localhost:3333/api/health || exit 1
 
-CMD ["node", "dist/server.js"]
+ENTRYPOINT ["/app/docker-entrypoint.sh"]
