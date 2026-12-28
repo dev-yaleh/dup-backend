@@ -14,6 +14,15 @@ export class ProductController {
     }
   }
 
+  async findById(req: Request, res: Response, next: NextFunction) {
+    try {
+      const product = await productService.findById(String(req.params.id));
+      return res.json(product);
+    } catch (err) {
+      return next(err);
+    }
+  }
+
   async create(req: Request, res: Response, next: NextFunction) {
     try {
       const files = (req.files as Express.Multer.File[]) || [];
@@ -75,8 +84,23 @@ export class ProductController {
 
   async remove(req: Request, res: Response, next: NextFunction) {
     try {
-      await productService.remove(String(req.params.id));
-      return res.status(204).send();
+      const result = await productService.remove(String(req.params.id));
+      return res.status(200).json({
+        message: "Produto removido com sucesso!",
+        ...result,
+      });
+    } catch (err) {
+      return next(err);
+    }
+  }
+
+  async restore(req: Request, res: Response, next: NextFunction) {
+    try {
+      const result = await productService.restore(String(req.params.id));
+      return res.status(200).json({
+        message: "Produto restaurado com sucesso!",
+        ...result,
+      });
     } catch (err) {
       return next(err);
     }
