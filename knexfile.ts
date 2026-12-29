@@ -1,5 +1,6 @@
 import type { Knex } from "knex";
 import dotenv from "dotenv";
+import path from "path";
 
 dotenv.config();
 
@@ -29,7 +30,7 @@ const config: { [key: string]: Knex.Config } = {
       ssl: { rejectUnauthorized: false },
     },
     migrations: {
-      directory: "./dist/database/migrations",
+      directory: path.resolve(__dirname, "database/migrations"),
       extension: "js",
     },
   },
