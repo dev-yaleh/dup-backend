@@ -41,3 +41,6 @@ lerna-debug.log*
 
 # GitHub
 .github
+
+# Docker
+.dockerignore
