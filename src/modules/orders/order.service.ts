@@ -103,7 +103,7 @@ export class OrderService {
 
       // 5. Cria o pedido
       const [orderResult] = await conn.execute<any>(
-        `INSERT INTO orders (user_id, total_amount, payment_method, status, shipping_address)
+        `INSERT INTO orders (user_id, total, payment_method, status, shipping_address)
          VALUES (?, ?, ?, 'AGUARDANDO_PAGAMENTO', ?)`,
         [
           input.userId,

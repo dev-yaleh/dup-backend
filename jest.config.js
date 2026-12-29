@@ -6,6 +6,7 @@ const tsJestTransformCfg = createDefaultPreset().transform;
 module.exports = {
   testEnvironment: "node",
   transform: {
+    "^.+\\.ts$": ["ts-jest", { diagnostics: { ignoreCodes: [151002] } }],
     ...tsJestTransformCfg,
   },
 };
