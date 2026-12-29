@@ -1,16 +1,15 @@
 import express from "express";
+import cors from "cors";
 import helmet from "helmet";
+import cookieParser from "cookie-parser";
 import swaggerUi from "swagger-ui-express";
 import { env } from "./shared/config/env";
 import { uploadsDir } from "./shared/config/upload";
 import routes from "./routes";
 import { errorMiddleware } from "./shared/middlewares/error.middleware";
 import { apiLimiter, authLimiter } from "./shared/middlewares/rateLimiter";
-import swaggerDocument from "./shared/docs/swagger.json";
 import { httpLogger } from "./shared/middlewares/httpLogger.middleware";
-import cors from "cors";
-import cookieParser from "cookie-parser";
-
+import swaggerDocument from "./shared/docs/swagger.json";
 
 const app = express();
 
@@ -21,34 +20,25 @@ app.use(
   })
 );
 
-// 2. CORS restrito ao domínio do frontend
+// 2. CORS restrito ao domínio do frontend (credentials: true necessário para cookies)
 app.use(
   cors({
-    origin: env.FRONTEND_URL,
+    origin: env.FRONTEND_URL || "http://localhost:5173",
     credentials: true,
   })
 );
 
+// 3. Body parser, Cookies e Logger HTTP (precisam vir ANTES das rotas)
 app.use(express.json());
+app.use(cookieParser());
+app.use(httpLogger);
 
-// 3. Rate limiting (proteção contra brute force e abuso)
+// 4. Rate limiting (proteção contra brute force e abuso)
 app.use("/api/auth/login", authLimiter);
 app.use("/api/auth/admin/login", authLimiter);
 app.use("/api", apiLimiter);
 
-// 4. Arquivos estáticos (fotos dos produtos)
-app.use("/uploads", express.static(uploadsDir));
-
-// 5. Documentação Swagger
-app.use("/api/docs", swaggerUi.serve, swaggerUi.setup(swaggerDocument));
-
-// 6. Rotas da API
-app.use("/api", routes);
-
-// 7. Tratamento global de erros
-app.use(errorMiddleware);
-
-//8. Configuração de cache para arquivos estáticos (fotos dos produtos)
+// 5. Arquivos estáticos (fotos dos produtos) com cache HTTP
 app.use(
   "/uploads",
   express.static(uploadsDir, {
@@ -57,18 +47,16 @@ app.use(
   })
 );
 
-// 9. Logger HTTP
-app.use(httpLogger);
+// 6. Documentação Swagger + Redirecionamento da raiz "/" para "/api/docs"
+app.use("/api/docs", swaggerUi.serve, swaggerUi.setup(swaggerDocument));
+app.get("/", (_req, res) => {
+  return res.redirect("/api/docs");
+});
 
-// 10. CORS para permitir requisições do frontend (necessário para cookies)
-app.use(
-  cors({
-    origin: process.env.FRONTEND_URL || "http://localhost:5173",
-    credentials: true,
-  })
-);
+// 7. Rotas da API
+app.use("/api", routes);
 
-// 11. Cookie parser para lidar com cookies
-app.use(cookieParser());
+// 8. Tratamento global de erros (deve ser sempre o ÚLTIMO middleware)
+app.use(errorMiddleware);
 
 export default app;

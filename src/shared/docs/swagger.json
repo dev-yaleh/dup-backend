@@ -5,7 +5,11 @@
     "version": "1.0.0",
     "description": "API modular do e-commerce D'Up (Streetwear, Hip-Hop Chic & Silent Luxury)"
   },
-  "servers": [
+"servers": [
+    {
+      "url": "https://dup-backend.onrender.com/api",
+      "description": "Produção (Render)"
+    },
     {
       "url": "http://localhost:3333/api",
       "description": "Servidor Local"
