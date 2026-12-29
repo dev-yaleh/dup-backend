@@ -1,10 +1,13 @@
 import bcrypt from "bcrypt";
 import crypto from "crypto";
 import jwt from "jsonwebtoken";
+import { OAuth2Client } from "google-auth-library";
 import { pool } from "../../shared/config/database";
 import { env } from "../../shared/config/env";
 import { AppError } from "../../shared/middlewares/error.middleware";
 import type { UserRole } from "../../shared/middlewares/auth.middleware";
+
+const googleClient = new OAuth2Client(process.env.GOOGLE_CLIENT_ID);
 
 export class AuthService {
   async register(name: string, email: string, password: string) {
@@ -47,7 +50,7 @@ export class AuthService {
     );
 
     const user = rows[0];
-    if (!user || !(await bcrypt.compare(password, user.password_hash))) {
+    if (!user || !user.password_hash || !(await bcrypt.compare(password, user.password_hash))) {
       throw new AppError(
         expectedRole === "ADMIN"
           ? "Credenciais administrativas inválidas."
@@ -58,6 +61,48 @@ export class AuthService {
 
     const token = jwt.sign(
       { id: user.id, email: user.email, role: expectedRole },
+      env.JWT_SECRET,
+      { expiresIn: env.JWT_EXPIRES_IN } as jwt.SignOptions
+    );
+
+    return {
+      token,
+      user: { id: user.id, name: user.name, email: user.email, role: user.role },
+    };
+  }
+
+  async loginWithGoogle(idToken: string) {
+    const ticket = await googleClient.verifyIdToken({
+      idToken,
+      audience: process.env.GOOGLE_CLIENT_ID,
+    });
+
+    const payload = ticket.getPayload();
+    if (!payload || !payload.email) {
+      throw new AppError("Token do Google inválido.", 401);
+    }
+
+    const { email, name, sub: googleId } = payload;
+
+    const { rows } = await pool.query(
+      `SELECT id, name, email, role FROM users WHERE email = $1 AND role = 'USER'`,
+      [email]
+    );
+
+    let user = rows[0];
+
+    if (!user) {
+      const inserted = await pool.query(
+        `INSERT INTO users (name, email, google_id, role, email_verified)
+         VALUES ($1, $2, $3, 'USER', TRUE)
+         RETURNING id, name, email, role`,
+        [name || email.split("@")[0], email, googleId]
+      );
+      user = inserted.rows[0];
+    }
+
+    const token = jwt.sign(
+      { id: user.id, email: user.email, role: "USER" },
       env.JWT_SECRET,
       { expiresIn: env.JWT_EXPIRES_IN } as jwt.SignOptions
     );

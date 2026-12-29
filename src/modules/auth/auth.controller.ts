@@ -51,6 +51,26 @@ export class AuthController {
     }
   }
 
+  // Nova rota de login com Google (Gmail) para clientes:
+  async loginGoogle(req: Request, res: Response, next: NextFunction) {
+    try {
+      const { idToken } = req.body;
+      if (!idToken || typeof idToken !== "string") {
+        return res.status(400).json({ error: "Token do Google não fornecido." });
+      }
+
+      const result = await authService.loginWithGoogle(idToken);
+
+      setAuthCookie(res, result.token);
+      return res.json({
+        message: "Login com Google realizado com sucesso!",
+        user: result.user,
+      });
+    } catch (err) {
+      return next(err);
+    }
+  }
+
   // Nova rota de login para administradores:
   async loginAdmin(req: Request, res: Response, next: NextFunction) {
     try {
