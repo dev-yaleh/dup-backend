@@ -1,5 +1,4 @@
 import { MercadoPagoConfig, Payment } from "mercadopago";
-import mysql from "mysql2/promise";
 import { pool } from "../../shared/config/database";
 import { AppError } from "../../shared/middlewares/error.middleware";
 
@@ -36,8 +35,8 @@ export class PaymentService {
    * Cria uma cobrança Pix (real via Mercado Pago ou simulada se não houver token)
    */
   async createPixPayment(orderId: number, payerEmail: string) {
-    const [rows] = await pool.query<mysql.RowDataPacket[]>(
-      `SELECT id, total, status FROM orders WHERE id = ? LIMIT 1`,
+    const { rows } = await pool.query(
+      `SELECT id, total, status FROM orders WHERE id = $1 LIMIT 1`,
       [orderId]
     );
 
@@ -85,8 +84,8 @@ export class PaymentService {
 
     await pool.query(
       `UPDATE orders
-       SET payment_id = ?, payment_method = 'PIX', pix_qr_code = ?, pix_qr_code_base64 = ?, pix_expires_at = ?
-       WHERE id = ?`,
+       SET payment_id = $1, payment_method = 'PIX', pix_qr_code = $2, pix_qr_code_base64 = $3, pix_expires_at = $4
+       WHERE id = $5`,
       [paymentId, qrCode, qrCodeBase64, expiresAt, order.id]
     );
 
@@ -105,7 +104,6 @@ export class PaymentService {
    */
   async handleWebhook(paymentId: string) {
     if (isMockMode) {
-      // No modo simulado, ignora consultas externas à API do Mercado Pago
       return;
     }
 
@@ -119,7 +117,7 @@ export class PaymentService {
       await pool.query(
         `UPDATE orders
          SET status = 'PAGO'
-         WHERE id = ? AND status = 'AGUARDANDO_PAGAMENTO'`,
+         WHERE id = $1 AND status = 'AGUARDANDO_PAGAMENTO'`,
         [orderId]
       );
     } else if (status === "cancelled" || status === "rejected") {
@@ -131,44 +129,44 @@ export class PaymentService {
    * Cancela pedido e devolve os itens ao estoque em uma transação atômica
    */
   async cancelOrderAndRestoreStock(orderId: number) {
-    const conn = await pool.getConnection();
+    const dbClient = await pool.connect();
     try {
-      await conn.beginTransaction();
+      await dbClient.query("BEGIN");
 
-      const [orders] = await conn.query<mysql.RowDataPacket[]>(
-        `SELECT id, status FROM orders WHERE id = ? FOR UPDATE`,
+      const { rows: orders } = await dbClient.query(
+        `SELECT id, status FROM orders WHERE id = $1 FOR UPDATE`,
         [orderId]
       );
 
       if (orders.length === 0 || orders[0].status !== "AGUARDANDO_PAGAMENTO") {
-        await conn.rollback();
+        await dbClient.query("ROLLBACK");
         return false;
       }
 
-      const [items] = await conn.query<mysql.RowDataPacket[]>(
-        `SELECT product_id, quantity FROM order_items WHERE order_id = ?`,
+      const { rows: items } = await dbClient.query(
+        `SELECT product_id, quantity FROM order_items WHERE order_id = $1`,
         [orderId]
       );
 
       for (const item of items) {
-        await conn.query(
-          `UPDATE products SET stock = stock + ? WHERE id = ?`,
+        await dbClient.query(
+          `UPDATE products SET stock = stock + $1 WHERE id = $2`,
           [item.quantity, item.product_id]
         );
       }
 
-      await conn.query(
-        `UPDATE orders SET status = 'CANCELADO' WHERE id = ?`,
+      await dbClient.query(
+        `UPDATE orders SET status = 'CANCELADO' WHERE id = $1`,
         [orderId]
       );
 
-      await conn.commit();
+      await dbClient.query("COMMIT");
       return true;
     } catch (err) {
-      await conn.rollback();
+      await dbClient.query("ROLLBACK");
       throw err;
     } finally {
-      conn.release();
+      dbClient.release();
     }
   }
 
@@ -176,7 +174,7 @@ export class PaymentService {
    * Job de expiração: busca pedidos Pix vencidos e devolve o estoque
    */
   async expireOverduePixOrders(): Promise<number> {
-    const [expired] = await pool.query<mysql.RowDataPacket[]>(
+    const { rows: expired } = await pool.query(
       `SELECT id FROM orders
        WHERE status = 'AGUARDANDO_PAGAMENTO'
          AND payment_method = 'PIX'

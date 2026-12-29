@@ -1,11 +1,10 @@
 import bcrypt from "bcrypt";
 import crypto from "crypto";
 import jwt from "jsonwebtoken";
-import mysql from "mysql2/promise";
 import { pool } from "../../shared/config/database";
 import { env } from "../../shared/config/env";
 import { AppError } from "../../shared/middlewares/error.middleware";
-import { UserRole } from "../../shared/middlewares/auth.middleware";
+import type { UserRole } from "../../shared/middlewares/auth.middleware";
 
 export class AuthService {
   async register(name: string, email: string, password: string) {
@@ -13,16 +12,18 @@ export class AuthService {
     const verificationToken = crypto.randomBytes(32).toString("hex");
 
     try {
-      const [result] = await pool.query<mysql.ResultSetHeader>(
+      const { rows } = await pool.query(
         `INSERT INTO users (name, email, password_hash, role, email_verified, verification_token)
-         VALUES (?, ?, ?, 'USER', FALSE, ?)`,
+         VALUES ($1, $2, $3, 'USER', FALSE, $4)
+         RETURNING id`,
         [name, email, passwordHash, verificationToken]
       );
 
       const confirmUrl = `${env.FRONTEND_URL}/confirm-email?token=${verificationToken}`;
-      return { userId: result.insertId, confirmUrl };
+      return { userId: rows[0].id, confirmUrl };
     } catch (err: any) {
-      if (err?.code === "ER_DUP_ENTRY") {
+      // No PostgreSQL, erro de chave única (e-mail duplicado) é o código "23505"
+      if (err?.code === "23505") {
         throw new AppError("E-mail já cadastrado.", 409);
       }
       throw err;
@@ -30,18 +31,18 @@ export class AuthService {
   }
 
   async confirmEmail(token: string) {
-    const [result] = await pool.query<mysql.ResultSetHeader>(
-      `UPDATE users SET email_verified = TRUE, verification_token = NULL WHERE verification_token = ?`,
+    const { rowCount } = await pool.query(
+      `UPDATE users SET email_verified = TRUE, verification_token = NULL WHERE verification_token = $1`,
       [token]
     );
-    if (result.affectedRows === 0) {
+    if (rowCount === 0) {
       throw new AppError("Token expirado ou não encontrado.", 404);
     }
   }
 
   async login(email: string, password: string, expectedRole: UserRole) {
-    const [rows] = await pool.query<mysql.RowDataPacket[]>(
-      `SELECT id, name, email, password_hash, role FROM users WHERE email = ? AND role = ?`,
+    const { rows } = await pool.query(
+      `SELECT id, name, email, password_hash, role FROM users WHERE email = $1 AND role = $2`,
       [email, expectedRole]
     );
 

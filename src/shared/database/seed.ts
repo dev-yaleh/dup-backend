@@ -7,13 +7,13 @@ async function seed() {
 
   const passwordHash = await bcrypt.hash(env.ADMIN_PASSWORD, 10);
 
-  await pool.execute(
+  await pool.query(
     `
     INSERT INTO users (name, email, password_hash, role, email_verified)
-    VALUES (?, ?, ?, 'ADMIN', TRUE)
-    ON DUPLICATE KEY UPDATE
-      name = VALUES(name),
-      password_hash = VALUES(password_hash),
+    VALUES ($1, $2, $3, 'ADMIN', TRUE)
+    ON CONFLICT (email) DO UPDATE SET
+      name = EXCLUDED.name,
+      password_hash = EXCLUDED.password_hash,
       role = 'ADMIN',
       email_verified = TRUE
     `,

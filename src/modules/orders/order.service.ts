@@ -24,10 +24,10 @@ export class OrderService {
       throw new AppError("O pedido precisa ter pelo menos 1 item.", 400);
     }
 
-    const conn = await pool.getConnection();
+    const client = await pool.connect();
 
     try {
-      await conn.beginTransaction();
+      await client.query("BEGIN");
 
       let totalAmountInCents = 0;
       const preparedItems: Array<{
@@ -44,8 +44,8 @@ export class OrderService {
         }
 
         // 1. Busca o produto
-        const [productRows] = await conn.query<any[]>(
-          "SELECT id, name, price, discount_percent FROM products WHERE id = ? LIMIT 1",
+        const { rows: productRows } = await client.query(
+          "SELECT id, name, price, discount_percent FROM products WHERE id = $1 LIMIT 1",
           [item.productId]
         );
 
@@ -55,8 +55,8 @@ export class OrderService {
         }
 
         // 2. Busca e trava a variante (SKU) para evitar race condition (FOR UPDATE)
-        const [variantRows] = await conn.query<any[]>(
-          "SELECT id, sku, color, size, stock FROM product_variants WHERE id = ? AND product_id = ? FOR UPDATE",
+        const { rows: variantRows } = await client.query(
+          "SELECT id, sku, color, size, stock FROM product_variants WHERE id = $1 AND product_id = $2 FOR UPDATE",
           [item.variantId, item.productId]
         );
 
@@ -85,8 +85,8 @@ export class OrderService {
         totalAmountInCents += Math.round(lineTotal * 100);
 
         // 4. Dá baixa atômica no estoque do SKU
-        await conn.execute(
-          "UPDATE product_variants SET stock = stock - ? WHERE id = ?",
+        await client.query(
+          "UPDATE product_variants SET stock = stock - $1 WHERE id = $2",
           [item.quantity, item.variantId]
         );
 
@@ -102,9 +102,10 @@ export class OrderService {
       const totalAmount = totalAmountInCents / 100;
 
       // 5. Cria o pedido
-      const [orderResult] = await conn.execute<any>(
+      const { rows: orderRows } = await client.query(
         `INSERT INTO orders (user_id, total, payment_method, status, shipping_address)
-         VALUES (?, ?, ?, 'AGUARDANDO_PAGAMENTO', ?)`,
+         VALUES ($1, $2, $3, 'AGUARDANDO_PAGAMENTO', $4)
+         RETURNING id`,
         [
           input.userId,
           totalAmount,
@@ -113,13 +114,13 @@ export class OrderService {
         ]
       );
 
-      const orderId = orderResult.insertId;
+      const orderId = orderRows[0].id;
 
       // 6. Grava os itens do pedido
       for (const item of preparedItems) {
-        await conn.execute(
+        await client.query(
           `INSERT INTO order_items (order_id, product_id, variant_id, quantity, unit_price, subtotal)
-           VALUES (?, ?, ?, ?, ?, ?)`,
+           VALUES ($1, $2, $3, $4, $5, $6)`,
           [
             orderId,
             item.productId,
@@ -131,7 +132,7 @@ export class OrderService {
         );
       }
 
-      await conn.commit();
+      await client.query("COMMIT");
 
       return {
         orderId,
@@ -140,15 +141,15 @@ export class OrderService {
         items: preparedItems,
       };
     } catch (err) {
-      await conn.rollback();
+      await client.query("ROLLBACK");
       throw err;
     } finally {
-      conn.release();
+      client.release();
     }
   }
 
   async listAll() {
-    const [rows] = await pool.query<any[]>(
+    const { rows } = await pool.query(
       `SELECT o.*, u.name AS user_name, u.email AS user_email
        FROM orders o
        LEFT JOIN users u ON u.id = o.user_id
@@ -172,12 +173,12 @@ export class OrderService {
       throw new AppError("Status de pedido inválido.", 400);
     }
 
-    const [result] = await pool.execute<any>(
-      "UPDATE orders SET status = ? WHERE id = ?",
+    const { rowCount } = await pool.query(
+      "UPDATE orders SET status = $1 WHERE id = $2",
       [status, orderId]
     );
 
-    if (result.affectedRows === 0) {
+    if (rowCount === 0) {
       throw new AppError(`Pedido #${orderId} não encontrado.`, 404);
     }
 

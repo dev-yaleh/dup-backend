@@ -1,12 +1,11 @@
-import mysql from "mysql2/promise";
+import { Pool } from "pg";
 import { env } from "./env";
 
-export const pool = mysql.createPool({
+export const pool = new Pool({
   host: env.DB_HOST,
-  port: env.DB_PORT,
+  port: Number(env.DB_PORT || 5432),
   user: env.DB_USER,
   password: env.DB_PASSWORD,
   database: env.DB_NAME,
-  waitForConnections: true,
-  connectionLimit: 10,
+  ssl: env.NODE_ENV === "production" ? { rejectUnauthorized: false } : false,
 });
