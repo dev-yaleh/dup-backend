@@ -1,3 +1,5 @@
+import "./shared/config/env";
+
 import dotenv from "dotenv";
 dotenv.config();
 

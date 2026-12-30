@@ -1,10 +1,52 @@
 import { Request, Response, NextFunction } from "express";
-import { ProductService } from "./product.service";
+import { z } from "zod";
+import { ProductService, ProductImageItem } from "./product.service";
+import {
+  productBodySchema,
+  variantInputSchema,
+  imageMetaItemSchema,
+} from "./product.schema";
 import { processProductImages } from "../../shared/middlewares/upload.middleware";
 
 const productService = new ProductService();
 
+function parseJsonField<T>(raw: unknown, fallback: T): T {
+  if (!raw || typeof raw !== "string") return fallback;
+  return JSON.parse(raw) as T;
+}
+
 export class ProductController {
+
+  async findById(req: Request, res: Response, next: NextFunction) {
+    try {
+      const id = Number(req.params.id);
+      const product = await productService.findById(id);
+      return res.json(product);
+    } catch (err) {
+      return next(err);
+    }
+  }
+
+  async remove(req: Request, res: Response, next: NextFunction) {
+    try {
+      const id = Number(req.params.id);
+      await productService.remove(id);
+      return res.status(204).send();
+    } catch (err) {
+      return next(err);
+    }
+  }
+
+  async restore(req: Request, res: Response, next: NextFunction) {
+    try {
+      const id = Number(req.params.id);
+      const product = await productService.restore(id);
+      return res.json(product);
+    } catch (err) {
+      return next(err);
+    }
+  }
+
   async list(_req: Request, res: Response, next: NextFunction) {
     try {
       const products = await productService.list();
@@ -14,39 +56,35 @@ export class ProductController {
     }
   }
 
-  async findById(req: Request, res: Response, next: NextFunction) {
-    try {
-      const product = await productService.findById(String(req.params.id));
-      return res.json(product);
-    } catch (err) {
-      return next(err);
-    }
-  }
-
   async create(req: Request, res: Response, next: NextFunction) {
     try {
+      const body = productBodySchema.parse(req.body);
+      const variants = z
+        .array(variantInputSchema)
+        .min(1, "Adicione ao menos uma variação (cor/tamanho/estoque).")
+        .parse(parseJsonField(req.body.variants, []));
+
+      const imageMeta = z
+        .array(imageMetaItemSchema)
+        .parse(parseJsonField(req.body.imageMeta, []));
+
       const files = (req.files as Express.Multer.File[]) || [];
-      const processedImages = await processProductImages(files);
-      const imageUrls = processedImages.map((img) => img.url);
+      const processed = await processProductImages(files);
 
-      const { name, description, price, discountPercent, stock, categoryId, colors, sizes } = req.body;
-      const result = await productService.create({
-        name,
-        description,
-        price: Number(price),
-        discountPercent: Number(discountPercent || 0),
-        stock: Number(stock || 0),
-        categoryId: categoryId ? Number(categoryId) : null,
-        colors: JSON.parse(colors || "[]"),
-        sizes: JSON.parse(sizes || "[]"),
-        images: imageUrls,
+      const images: ProductImageItem[] = processed.map((img, idx) => ({
+        url: img.url,
+        thumbUrl: img.thumbUrl,
+        color: imageMeta[idx]?.color || variants[0].color,
+        isCover: imageMeta[idx]?.isCover ?? idx === 0,
+      }));
+
+      const product = await productService.create({
+        ...body,
+        variants,
+        images,
       });
 
-      return res.status(201).json({
-        message: "Produto cadastrado com sucesso!",
-        ...result,
-        thumbs: processedImages.map((img) => img.thumbUrl),
-      });
+      return res.status(201).json(product);
     } catch (err) {
       return next(err);
     }
@@ -54,53 +92,38 @@ export class ProductController {
 
   async update(req: Request, res: Response, next: NextFunction) {
     try {
+      const id = Number(req.params.id);
+      const body = productBodySchema.parse(req.body);
+      const variants = z
+        .array(variantInputSchema)
+        .min(1, "Adicione ao menos uma variação (cor/tamanho/estoque).")
+        .parse(parseJsonField(req.body.variants, []));
+
+      const existingImages = parseJsonField<ProductImageItem[]>(
+        req.body.existingImages,
+        []
+      );
+      const imageMeta = z
+        .array(imageMetaItemSchema)
+        .parse(parseJsonField(req.body.imageMeta, []));
+
       const files = (req.files as Express.Multer.File[]) || [];
-      const processedImages = await processProductImages(files);
-      const newImageUrls = processedImages.map((img) => img.url);
-      const existingImages: string[] = JSON.parse(req.body.existingImages || "[]");
+      const processed = await processProductImages(files);
 
-      const { name, description, price, discountPercent, stock, categoryId, colors, sizes } = req.body;
-      const result = await productService.update(String(req.params.id), {
-        name,
-        description,
-        price: Number(price),
-        discountPercent: Number(discountPercent || 0),
-        stock: Number(stock || 0),
-        categoryId: categoryId ? Number(categoryId) : null,
-        colors: JSON.parse(colors || "[]"),
-        sizes: JSON.parse(sizes || "[]"),
-        images: [...existingImages, ...newImageUrls],
+      const newImages: ProductImageItem[] = processed.map((img, idx) => ({
+        url: img.url,
+        thumbUrl: img.thumbUrl,
+        color: imageMeta[idx]?.color || variants[0].color,
+        isCover: imageMeta[idx]?.isCover ?? false,
+      }));
+
+      const product = await productService.update(id, {
+        ...body,
+        variants,
+        images: [...existingImages, ...newImages],
       });
 
-      return res.json({
-        message: "Produto atualizado com sucesso!",
-        ...result,
-        thumbs: processedImages.map((img) => img.thumbUrl),
-      });
-    } catch (err) {
-      return next(err);
-    }
-  }
-
-  async remove(req: Request, res: Response, next: NextFunction) {
-    try {
-      const result = await productService.remove(String(req.params.id));
-      return res.status(200).json({
-        message: "Produto removido com sucesso!",
-        ...result,
-      });
-    } catch (err) {
-      return next(err);
-    }
-  }
-
-  async restore(req: Request, res: Response, next: NextFunction) {
-    try {
-      const result = await productService.restore(String(req.params.id));
-      return res.status(200).json({
-        message: "Produto restaurado com sucesso!",
-        ...result,
-      });
+      return res.json(product);
     } catch (err) {
       return next(err);
     }
